@@ -10,17 +10,28 @@ React 19 + TypeScript + Vite 기반의 **노트 CRUD 앱 실습(강의용) 프�
 
 ## 명령어
 
-| 명령어 | 설명 |
-|--------|------|
-| `npm run dev` | Vite(5173) + JSON Server(3001) 동시 실행 (`concurrently`) |
-| `npm run server` | JSON Server만 실행 |
-| `npm run build` | `tsc` 타입체크 후 `vite build` |
-| `npm run lint` | ESLint (`--fix` 포함 → 파일을 자동 수정함) |
-| `npm run format` | Prettier 전체 포맷 |
-| `npm test` | Vitest 1회 실행 (`npm run test:watch`는 감시 모드) |
+| 명령어           | 설명                                                      |
+| ---------------- | --------------------------------------------------------- |
+| `npm run dev`    | Vite(5173) + JSON Server(3001) 동시 실행 (`concurrently`) |
+| `npm run server` | JSON Server만 실행                                        |
+| `npm run build`  | `tsc` 타입체크 후 `vite build`                            |
+| `npm run lint`   | ESLint (`--fix` 포함 → 파일을 자동 수정함)                |
+| `npm run format` | Prettier 전체 포맷                                        |
+| `npm test`       | Vitest 1회 실행 (`npm run test:watch`는 감시 모드)        |
 
 - 단일 테스트: `npx vitest run <파일경로>` 또는 `npx vitest run -t "<테스트명>"`
 - 테스트 파일은 **아직 없음** (jsdom + jest-dom, `globals: true` 환경만 구성됨)
+
+## 커밋 규칙
+
+husky 훅이 커밋 시 자동 검사한다 (설정: `commitlint.config.js`, `package.json`의 `lint-staged`).
+
+- `pre-commit`: stage된 `ts/tsx`에 `eslint --fix` + `prettier`, `js/json/css/md/html`에 `prettier`.
+  ESLint 에러가 있으면 커밋 실패
+- `commit-msg`: 형식 `타입: 제목` + 빈 줄 + **본문 최소 2줄** (트레일러 `Co-Authored-By:` 등은 줄 수 제외)
+  - 타입: `feat` `fix` `docs` `style` `refactor` `perf` `test` `build` `ci` `chore` `revert` `init`
+  - 제목·본문은 한국어로 작성 (관례, 검사 대상 아님). 대소문자 제한 없음 (`subject-case` 꺼짐)
+- 한 줄 `-m`은 실패하므로 `-m`을 여러 번 쓰거나 heredoc으로 작성
 
 ## 기술 스택
 
@@ -44,11 +55,11 @@ src/
 
 상태는 **3계층**으로 분리한다. 새 상태를 추가할 때 어느 계층인지 먼저 정한다.
 
-| 계층 | 위치 | 예 |
-|------|------|----|
-| 서버 데이터 | `NotesContext` | `notes`, `loading`, `error` |
-| UI 선택 상태 | `App`의 `useState` → props로 전달 | `selectedNoteId`, `isCreating` |
-| 폼 초안/로컬 상태 | 각 컴포넌트 `useState` | `NoteEditor`의 `title`, `content`, `saving` |
+| 계층              | 위치                              | 예                                          |
+| ----------------- | --------------------------------- | ------------------------------------------- |
+| 서버 데이터       | `NotesContext`                    | `notes`, `loading`, `error`                 |
+| UI 선택 상태      | `App`의 `useState` → props로 전달 | `selectedNoteId`, `isCreating`              |
+| 폼 초안/로컬 상태 | 각 컴포넌트 `useState`            | `NoteEditor`의 `title`, `content`, `saving` |
 
 - 파생 값은 저장하지 않고 렌더 시 계산 (`notes.find((n) => n.id === selectedNoteId)`)
 - 배열 갱신은 항상 함수형 업데이트 + 불변 연산: 추가 `[...prev, x]`, 수정 `map`, 삭제 `filter`
@@ -85,17 +96,17 @@ src/
 
 ## 네이밍 패턴
 
-| 대상 | 규칙 | 예 |
-|------|------|----|
-| 컴포넌트 파일/이름 | PascalCase, 파일명 = 컴포넌트명 | `NoteItem.tsx` |
-| Props 타입 | `컴포넌트명 + Props` | `NoteItemProps` |
-| 콜백 props | `on` + 동사 | `onSelect`, `onDelete`, `onDone` |
-| 내부 이벤트 핸들러 | `handle` + 동사 | `handleSave`, `handleNewNote` |
-| API 함수 | `fetch/create/update/delete` + 리소스 | `fetchNotes`, `createNote`, `deleteNote` |
-| Context 액션 | API와 **같은 이름** (`create/update/delete`) | `createNote`, `updateNote`, `deleteNote` |
-| Context / 훅 | `XxxContext`, `XxxProvider`, `useXxx` | `NotesProvider`, `useNotes` |
-| 선택 ID | `selectedXxxId: string \| null` | `selectedNoteId` |
-| 실패 메시지 | API는 영어 `Failed to ...`, UI는 한국어 | |
+| 대상               | 규칙                                         | 예                                       |
+| ------------------ | -------------------------------------------- | ---------------------------------------- |
+| 컴포넌트 파일/이름 | PascalCase, 파일명 = 컴포넌트명              | `NoteItem.tsx`                           |
+| Props 타입         | `컴포넌트명 + Props`                         | `NoteItemProps`                          |
+| 콜백 props         | `on` + 동사                                  | `onSelect`, `onDelete`, `onDone`         |
+| 내부 이벤트 핸들러 | `handle` + 동사                              | `handleSave`, `handleNewNote`            |
+| API 함수           | `fetch/create/update/delete` + 리소스        | `fetchNotes`, `createNote`, `deleteNote` |
+| Context 액션       | API와 **같은 이름** (`create/update/delete`) | `createNote`, `updateNote`, `deleteNote` |
+| Context / 훅       | `XxxContext`, `XxxProvider`, `useXxx`        | `NotesProvider`, `useNotes`              |
+| 선택 ID            | `selectedXxxId: string \| null`              | `selectedNoteId`                         |
+| 실패 메시지        | API는 영어 `Failed to ...`, UI는 한국어      |                                          |
 
 > CRUD 동사는 계층과 관계없이 `create/update/delete`로 통일한다 (`add/edit/remove` 사용 금지).
 > Context 안에서는 `api.createNote`처럼 네임스페이스로 API 함수와 구분된다.
