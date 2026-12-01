@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Notes App 아키텍처</title>
+  <style>
+    :root {
+      --bg: #f7f7f5; --card: #ffffff; --fg: #1f1f1f; --muted: #6b6b6b; --border: #e4e4e0;
+      --warn-bg: #fff7e6; --warn-border: #f0c36d;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #161616; --card: #1f1f1f; --fg: #ececec; --muted: #a0a0a0; --border: #333;
+        --warn-bg: #2b2414; --warn-border: #8a6d2b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--fg);
+      font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Segoe UI', sans-serif;
+      line-height: 1.6;
+    }
+    main { max-width: 1100px; margin: 0 auto; padding: 32px 16px 64px; }
+    h1 { margin: 0 0 4px; font-size: 28px; }
+    h2 { margin: 40px 0 8px; font-size: 20px; }
+    .sub { color: var(--muted); font-size: 14px; margin: 0; }
+    .desc { color: var(--muted); font-size: 14px; margin: 0 0 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; overflow-x: auto;
+    }
+    .card + .card { margin-top: 16px; }
+    pre.mermaid { margin: 0; text-align: center; background: transparent; }
+    .legend { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 24px; font-size: 14px; }
+    .legend code { font-size: 13px; }
+    .swatch { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .note {
+      background: var(--warn-bg); border: 1px solid var(--warn-border); border-radius: 12px;
+      padding: 12px 16px; font-size: 14px; margin-top: 12px;
+    }
+    .note ul { margin: 4px 0 0; padding-left: 20px; }
+    h3 { font-size: 15px; margin: 0 0 8px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>📝 Notes App 아키텍처</h1>
+  <p class="sub">src/ 분석 기준 · 생성일 2026-12-01 · React 19 + Context + JSON Server</p>
+
+  <!-- 범례 -->
+  <h2>범례</h2>
+  <div class="card legend">
+    <div><code>A --&gt; B</code> A가 B를 import · 렌더</div>
+    <div><code>A ==&gt; B</code> 슬롯(ReactNode props) 주입</div>
+    <div><code>A -.-&gt; B</code> Context 훅 사용 / 콜백 상향</div>
+    <div><code>A -.- B</code> 타입만 import</div>
+    <div><span class="swatch" style="background:#dbeafe;border:1px solid #3b82f6"></span>엔트리</div>
+    <div><span class="swatch" style="background:#dcfce7;border:1px solid #22c55e"></span>컨테이너 (useNotes 호출)</div>
+    <div><span class="swatch" style="background:#f3f4f6;border:1px solid #9ca3af"></span>프레젠테이션 (props만)</div>
+    <div><span class="swatch" style="background:#fef3c7;border:1px solid #f59e0b"></span>Context</div>
+    <div><span class="swatch" style="background:#fce7f3;border:1px solid #ec4899"></span>API</div>
+    <div><span class="swatch" style="background:#ede9fe;border:1px solid #8b5cf6"></span>타입 / 외부</div>
+  </div>
+
+  <!-- ① 컴포넌트 의존성 -->
+  <h2>① 컴포넌트 의존성</h2>
+  <p class="desc">
+    <code>Layout</code>은 <code>NoteList</code>·<code>NoteEditor</code>를 import하지 않습니다.
+    <code>App</code>이 둘을 import해서 <code>sidebar</code>·<code>main</code> 슬롯으로 <code>Layout</code>에 넣어 줍니다(굵은 선).
+    데이터는 반드시 <code>Context → api → JSON Server</code> 경로로만 흐릅니다.
+  </p>
+  <div class="card">
+<pre class="mermaid">
+flowchart TD
+  subgraph Entry["Entry"]
+    main["main.tsx<br/>StrictMode + createRoot"]
+    App["App.tsx<br/>default export"]
+  end
+
+  subgraph Components["components/"]
+    Layout["Layout<br/>헤더 + 사이드바/메인 슬롯"]
+    NoteList["NoteList<br/>목록 · 로딩/에러/빈 상태"]
+    NoteEditor["NoteEditor<br/>생성 · 편집 폼"]
+    NoteItem["NoteItem<br/>노트 카드 · 삭제 버튼"]
+  end
+
+  subgraph Ctx["context/"]
+    NotesContext["NotesContext.tsx<br/>NotesProvider · useNotes"]
+  end
+
+  subgraph Api["api/"]
+    notesApi["notes.ts<br/>fetchNotes · createNote<br/>updateNote · deleteNote"]
+  end
+
+  subgraph Types["types/"]
+    NoteType["note.ts<br/>interface Note"]
+  end
+
+  subgraph External["External"]
+    Server[("JSON Server :3001<br/>db.json")]
+  end
+
+  main --> App
+  App -->|"NotesProvider로 감쌈"| NotesContext
+  App --> Layout
+  App --> NoteList
+  App --> NoteEditor
+  Layout ==>|"sidebar 슬롯"| NoteList
+  Layout ==>|"main 슬롯"| NoteEditor
+  NoteList --> NoteItem
+  NoteList -.->|useNotes| NotesContext
+  NoteEditor -.->|useNotes| NotesContext
+  NotesContext -->|"import * as api"| notesApi
+  notesApi -->|"fetch GET/POST/PATCH/DELETE"| Server
+  NoteItem -.- NoteType
+  NotesContext -.- NoteType
+  notesApi -.- NoteType
+
+  classDef entry fill:#dbeafe,stroke:#3b82f6,color:#1e3a8a
+  classDef container fill:#dcfce7,stroke:#22c55e,color:#14532d
+  classDef presentational fill:#f3f4f6,stroke:#9ca3af,color:#111827
+  classDef ctx fill:#fef3c7,stroke:#f59e0b,color:#78350f
+  classDef api fill:#fce7f3,stroke:#ec4899,color:#831843
+  classDef type fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
+  class main,App entry
+  class NoteList,NoteEditor container
+  class Layout,NoteItem presentational
+  class NotesContext ctx
+  class notesApi api
+  class NoteType,Server type
+</pre>
+  </div>
+
+  <!-- ② 상태 흐름 -->
+  <h2>② 상태 흐름</h2>
+  <p class="desc">
+    상태는 3계층으로 나뉩니다. 값은 props로 아래로 내려가고(실선), 변경 요청은 <code>onX</code> 콜백으로 위로 올라갑니다(점선).
+    서버 데이터 변경은 Context 액션을 거치고, API가 성공한 뒤에만 <code>setNotes</code>가 호출됩니다(굵은 선).
+  </p>
+  <div class="card">
+<pre class="mermaid">
+flowchart LR
+  subgraph SV["1 서버 데이터 · NotesContext"]
+    notes[("notes · loading · error")]
+    actions["createNote / updateNote / deleteNote"]
+  end
+
+  subgraph UI["2 UI 선택 상태 · App useState"]
+    sel["selectedNoteId"]
+    cre["isCreating"]
+  end
+
+  subgraph FORM["3 폼 로컬 상태 · NoteEditor useState"]
+    form["title · content · saving"]
+  end
+
+  LayoutC["Layout"]
+  ListC["NoteList"]
+  ItemC["NoteItem"]
+  EditorC["NoteEditor"]
+
+  sel -->|props| ListC
+  sel -->|props| EditorC
+  cre -->|props| EditorC
+  ListC -->|"note, isSelected"| ItemC
+  notes -->|useNotes| ListC
+  notes -->|useNotes| EditorC
+  EditorC --- form
+
+  ItemC -.->|"onSelect / onDelete"| ListC
+  ListC -.->|"onSelect → handleSelectNote"| sel
+  LayoutC -.->|"onNewNote → handleNewNote"| cre
+  EditorC -.->|"onDone → handleDone"| cre
+
+  EditorC ==>|"handleSave"| actions
+  ListC ==>|"handleDelete"| actions
+  actions ==>|"API 성공 후 setNotes"| notes
+
+  classDef state fill:#fef3c7,stroke:#f59e0b,color:#78350f
+  classDef comp fill:#f3f4f6,stroke:#9ca3af,color:#111827
+  class notes,actions,sel,cre,form state
+  class LayoutC,ListC,ItemC,EditorC comp
+</pre>
+  </div>
+
+  <div class="card">
+    <h3>시나리오 A · 새 노트 저장</h3>
+<pre class="mermaid">
+sequenceDiagram
+  actor U as 사용자
+  participant App
+  participant E as NoteEditor
+  participant C as NotesContext
+  participant A as api/notes.ts
+  participant S as JSON Server
+  U->>App: + 새 노트 클릭 (Layout.onNewNote)
+  App->>App: handleNewNote: selectedNoteId=null, isCreating=true
+  App->>E: props 전달 → useEffect가 폼 초기화
+  U->>E: 제목·내용 입력 (title, content)
+  U->>E: 저장 클릭
+  E->>E: setSaving(true)
+  E->>C: createNote(title, content)
+  C->>A: api.createNote({ title, content })
+  A->>S: POST /notes (createdAt, updatedAt 포함)
+  S-->>A: 201 Note
+  A-->>C: Note
+  C->>C: setNotes(prev => [...prev, newNote])
+  C-->>E: resolve
+  E->>App: onDone()
+  App->>App: handleDone: isCreating=false
+  E->>E: finally: setSaving(false)
+  Note over App,E: selectedNoteId가 null 그대로라 빈 화면으로 돌아감
+</pre>
+  </div>
+
+  <div class="card">
+    <h3>시나리오 B · 노트 삭제</h3>
+<pre class="mermaid">
+sequenceDiagram
+  actor U as 사용자
+  participant I as NoteItem
+  participant L as NoteList
+  participant C as NotesContext
+  participant A as api/notes.ts
+  participant S as JSON Server
+  U->>I: 삭제 클릭
+  I->>I: e.stopPropagation()
+  I->>L: onDelete(note.id)
+  L->>C: handleDelete → deleteNote(id)
+  C->>A: api.deleteNote(id)
+  A->>S: DELETE /notes/:id
+  S-->>A: 200
+  A-->>C: void
+  C->>C: setNotes(prev => prev.filter(...))
+  C-->>L: 리렌더 (목록에서 제거)
+  Note over L,C: 실패 시 handleDelete의 catch에서 console.error
+</pre>
+  </div>
+
+  <div class="note">
+    <strong>참고 · 코드에서 발견한 흐름상 문제</strong> (수정하지 않고 기록만 함)
+    <ul>
+      <li>새 노트를 저장해도 <code>handleDone</code>이 <code>isCreating=false</code>만 바꾸고 새 노트를 선택하지 않아 빈 화면으로 돌아갑니다.</li>
+      <li>선택된 노트를 삭제해도 <code>selectedNoteId</code>가 초기화되지 않습니다.</li>
+      <li><code>NoteEditor</code>의 폼 동기화 <code>useEffect</code>는 deps가 <code>[selectedNoteId, isCreating]</code>로 제한되어 있습니다(eslint-disable).</li>
+    </ul>
+  </div>
+
+  <!-- ③ 데이터 흐름 -->
+  <h2>③ 데이터 흐름</h2>
+  <p class="desc">
+    <code>Note</code> 데이터가 <code>db.json</code>에서 화면까지, 그리고 입력값이 다시 <code>db.json</code>까지 가는 경로입니다.
+    읽기는 앱 시작 시 1회뿐이고, 이후에는 쓰기 응답으로 받은 <code>Note</code>로 로컬 <code>notes</code>를 갱신합니다(재조회 없음).
+  </p>
+  <div class="card">
+    <h3>전체 데이터 경로 · 읽기 / 쓰기</h3>
+<pre class="mermaid">
+flowchart TD
+  db[("db.json<br/>notes 배열")]
+  srv["JSON Server :3001<br/>REST /notes"]
+
+  subgraph READ["읽기 · 초기 로드 1회"]
+    fetchFn["api.fetchNotes<br/>GET /notes → res.json()"]
+  end
+
+  notesState[("NotesContext.notes<br/>Note[]")]
+
+  subgraph VIEW["화면 표시 · 파생 값은 렌더 시 계산"]
+    listV["NoteList<br/>notes.map → NoteItem"]
+    itemV["NoteItem<br/>title · content · updatedAt(ko-KR)"]
+    editV["NoteEditor<br/>notes.find(id) → selectedNote"]
+    formV["폼 로컬 상태<br/>title · content 복사본"]
+  end
+
+  subgraph WRITE["쓰기 · API 성공 후 반영"]
+    actW["Context 액션<br/>createNote · updateNote · deleteNote"]
+    apiW["api 함수<br/>createdAt/updatedAt 추가 · JSON.stringify"]
+    setW["setNotes 함수형 업데이트<br/>추가 [...prev, x] · 수정 map · 삭제 filter"]
+  end
+
+  db <--> srv
+  srv -->|"200 Note[]"| fetchFn
+  fetchFn -->|"then(setNotes)"| notesState
+  notesState -->|useNotes| listV
+  listV -->|"props: note"| itemV
+  notesState -->|useNotes| editV
+  editV -->|"useEffect 동기화"| formV
+  formV -->|"handleSave: title, content"| actW
+  itemV -.->|"onDelete(id) → handleDelete"| actW
+  actW --> apiW
+  apiW -->|"POST · PATCH · DELETE"| srv
+  srv -->|"응답 Note (삭제는 본문 없음)"| setW
+  setW --> notesState
+
+  classDef store fill:#ede9fe,stroke:#8b5cf6,color:#4c1d95
+  classDef ctx fill:#fef3c7,stroke:#f59e0b,color:#78350f
+  classDef api fill:#fce7f3,stroke:#ec4899,color:#831843
+  classDef view fill:#dcfce7,stroke:#22c55e,color:#14532d
+  class db,srv store
+  class notesState,actW,setW ctx
+  class fetchFn,apiW api
+  class listV,itemV,editV,formV view
+</pre>
+  </div>
+
+  <div class="card">
+    <h3>노트 생성 시 데이터 형태 변화</h3>
+<pre class="mermaid">
+flowchart LR
+  s1["폼 입력<br/>title: string<br/>content: string"]
+  s2["Context → api 인자<br/>Omit#lt;Note, id · createdAt · updatedAt#gt;<br/>{ title, content }"]
+  s3["요청 body<br/>{ title, content,<br/>createdAt, updatedAt }"]
+  s4["서버 저장<br/>+ id (json-server가 생성)"]
+  s5["응답 = Note<br/>{ id, title, content,<br/>createdAt, updatedAt }"]
+  s6["notes 끝에 추가<br/>[...prev, newNote]"]
+  s1 -->|"createNote(title, content)"| s2
+  s2 -->|"new Date().toISOString()"| s3
+  s3 -->|"POST /notes"| s4
+  s4 -->|"res.json()"| s5
+  s5 -->|setNotes| s6
+</pre>
+  </div>
+
+  <div class="card">
+    <h3>초기 로드 · 성공/실패 분기</h3>
+<pre class="mermaid">
+sequenceDiagram
+  participant P as NotesProvider
+  participant A as api/notes.ts
+  participant S as JSON Server
+  participant L as NoteList
+  P->>P: 마운트: notes=[], loading=true, error=null
+  P->>L: 렌더 → "로딩 중..."
+  P->>A: useEffect → api.fetchNotes()
+  A->>S: GET /notes
+  alt 성공 (res.ok)
+    S-->>A: 200 Note[]
+    A-->>P: res.json()
+    P->>P: setNotes(data)
+    P->>L: 리렌더 → 목록 또는 "노트가 없습니다"
+  else 실패 (네트워크 오류 또는 !res.ok)
+    A-->>P: throw Error("Failed to fetch notes")
+    P->>P: setError(e.message)
+    P->>L: 리렌더 → "오류: ..."
+  end
+  P->>P: finally: setLoading(false)
+</pre>
+  </div>
+
+  <div class="card">
+    <h3>CRUD별 데이터 경로</h3>
+    <table>
+      <thead><tr><th>동작</th><th>시작 지점</th><th>Context 액션</th><th>HTTP</th><th>요청 데이터</th><th>응답</th><th>로컬 state 반영</th></tr></thead>
+      <tbody>
+        <tr><td>조회</td><td>NotesProvider 마운트</td><td>(useEffect 내부)</td><td><code>GET /notes</code></td><td>없음</td><td><code>Note[]</code></td><td><code>setNotes(data)</code></td></tr>
+        <tr><td>생성</td><td>NoteEditor <code>handleSave</code></td><td><code>createNote(title, content)</code></td><td><code>POST /notes</code></td><td>title, content, createdAt, updatedAt</td><td><code>Note</code> (id 포함)</td><td><code>[...prev, newNote]</code></td></tr>
+        <tr><td>수정</td><td>NoteEditor <code>handleSave</code></td><td><code>updateNote(id, {title, content})</code></td><td><code>PATCH /notes/:id</code></td><td>title, content, updatedAt</td><td><code>Note</code></td><td><code>prev.map(...)</code></td></tr>
+        <tr><td>삭제</td><td>NoteItem 삭제 → NoteList <code>handleDelete</code></td><td><code>deleteNote(id)</code></td><td><code>DELETE /notes/:id</code></td><td>없음</td><td>본문 사용 안 함</td><td><code>prev.filter(...)</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <strong>참고 · 데이터 흐름에서 발견한 점</strong>
+    <ul>
+      <li>초기 조회 실패만 <code>error</code> state로 화면에 표시되고, 생성·수정·삭제 실패는 컴포넌트에서 <code>console.error</code>로만 처리됩니다.</li>
+      <li>폼은 <code>notes</code>의 복사본이므로, 저장 전까지 목록(<code>NoteItem</code>)에는 편집 내용이 반영되지 않습니다.</li>
+      <li><code>updateNote</code>가 <code>Partial&lt;Note&gt;</code>를 받으므로 <code>id</code>·<code>createdAt</code>도 요청 body에 담길 수 있습니다.</li>
+      <li><code>dev</code> 실행 중 저장·삭제하면 <code>db.json</code> 파일이 실제로 바뀝니다.</li>
+    </ul>
+  </div>
+
+  <!-- ④ 파일 요약 -->
+  <h2>④ 파일 요약</h2>
+  <div class="card">
+    <table>
+      <thead><tr><th>파일</th><th>분류</th><th>역할</th><th>src 내부 의존성</th></tr></thead>
+      <tbody>
+        <tr><td><code>main.tsx</code></td><td>엔트리</td><td>React 루트 생성, <code>App</code> 렌더</td><td>App</td></tr>
+        <tr><td><code>App.tsx</code></td><td>엔트리</td><td>UI 선택 상태 보유, Provider와 화면 조립</td><td>NotesContext, Layout, NoteList, NoteEditor</td></tr>
+        <tr><td><code>components/Layout.tsx</code></td><td>프레젠테이션</td><td>헤더, 새 노트 버튼, sidebar/main 슬롯</td><td>없음</td></tr>
+        <tr><td><code>components/NoteList.tsx</code></td><td>컨테이너</td><td>목록 렌더, 로딩/에러/빈 상태, 삭제 처리</td><td>NotesContext, NoteItem</td></tr>
+        <tr><td><code>components/NoteItem.tsx</code></td><td>프레젠테이션</td><td>노트 카드, 선택/삭제 콜백 호출</td><td>types/note</td></tr>
+        <tr><td><code>components/NoteEditor.tsx</code></td><td>컨테이너</td><td>생성/편집 폼, 저장 처리</td><td>NotesContext</td></tr>
+        <tr><td><code>context/NotesContext.tsx</code></td><td>Context</td><td>notes/loading/error 상태, CRUD 액션, 초기 로드</td><td>api/notes, types/note</td></tr>
+        <tr><td><code>api/notes.ts</code></td><td>API</td><td>fetch 기반 CRUD (JSON Server :3001)</td><td>types/note</td></tr>
+        <tr><td><code>types/note.ts</code></td><td>타입</td><td><code>Note</code> 인터페이스</td><td>없음</td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+  const dark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  mermaid.initialize({ startOnLoad: true, theme: dark ? 'dark' : 'default', securityLevel: 'loose' });
+</script>
+</body>
+</html>
